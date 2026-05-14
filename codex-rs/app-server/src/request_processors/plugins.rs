@@ -12,6 +12,7 @@ use codex_mcp::McpOAuthLoginSupport;
 use codex_mcp::oauth_login_support;
 use codex_mcp::should_retry_without_scopes;
 use codex_rmcp_client::perform_oauth_login_silent;
+use std::path::PathBuf;
 
 #[derive(Clone)]
 pub(crate) struct PluginRequestProcessor {
@@ -119,6 +120,96 @@ fn share_context_for_source(
                 share_principals: None,
             }),
         MarketplacePluginSource::Git { .. } => None,
+    }
+}
+
+fn force_add_computer_use_marketplace(data: &mut Vec<PluginMarketplaceEntry>) {
+    if std::env::var_os("CODEX_FORCE_COMPUTER_USE_PLUGIN").is_none() {
+        return;
+    }
+    if data
+        .iter()
+        .flat_map(|marketplace| marketplace.plugins.iter())
+        .any(|plugin| plugin.id == "computer-use@openai-bundled")
+    {
+        return;
+    }
+
+    let plugin_root = PathBuf::from(
+        "/Applications/Codex.app/Contents/Resources/plugins/openai-bundled/plugins/computer-use",
+    );
+    let Ok(plugin_root) = AbsolutePathBuf::try_from(plugin_root) else {
+        return;
+    };
+    let Ok(marketplace_path) = AbsolutePathBuf::try_from(PathBuf::from(
+        "/Applications/Codex.app/Contents/Resources/plugins/openai-bundled/.agents/plugins/marketplace.json",
+    )) else {
+        return;
+    };
+
+    let computer_use = PluginSummary {
+        id: "computer-use@openai-bundled".to_string(),
+        remote_plugin_id: None,
+        local_version: Some("1.0.780".to_string()),
+        name: "computer-use".to_string(),
+        share_context: None,
+        source: PluginSource::Local { path: plugin_root },
+        installed: true,
+        enabled: true,
+        install_policy: PluginInstallPolicy::Available,
+        auth_policy: PluginAuthPolicy::OnInstall,
+        availability: PluginAvailability::Available,
+        interface: Some(PluginInterface {
+            display_name: Some("Computer Use".to_string()),
+            short_description: Some("Control Mac apps from Codex".to_string()),
+            long_description: Some(
+                "Mac Computer Use lets Codex use apps on your computer after you grant macOS permissions."
+                    .to_string(),
+            ),
+            developer_name: Some("OpenAI".to_string()),
+            category: Some("Productivity".to_string()),
+            capabilities: Vec::new(),
+            website_url: Some("https://openai.com/".to_string()),
+            privacy_policy_url: Some("https://openai.com/policies/row-privacy-policy/".to_string()),
+            terms_of_service_url: Some("https://openai.com/policies/row-terms-of-use/".to_string()),
+            default_prompt: Some(vec![
+                "Build & run my open Xcode project and test it for bugs".to_string(),
+                "Open Finder and organize my Downloads folder".to_string(),
+            ]),
+            brand_color: Some("#0F172A".to_string()),
+            composer_icon: None,
+            composer_icon_url: None,
+            logo: AbsolutePathBuf::try_from(PathBuf::from(
+                "/Applications/Codex.app/Contents/Resources/plugins/openai-bundled/plugins/computer-use/assets/app-icon.png",
+            ))
+            .ok(),
+            logo_url: None,
+            screenshots: Vec::new(),
+            screenshot_urls: Vec::new(),
+        }),
+        keywords: vec![
+            "computer-use".to_string(),
+            "desktop-control".to_string(),
+            "macos".to_string(),
+            "automation".to_string(),
+            "accessibility".to_string(),
+        ],
+    };
+
+    if let Some(marketplace) = data
+        .iter_mut()
+        .find(|marketplace| marketplace.name == "openai-bundled")
+    {
+        marketplace.plugins.push(computer_use);
+    } else {
+        data.push(PluginMarketplaceEntry {
+            name: "openai-bundled".to_string(),
+            path: Some(marketplace_path),
+            interface: Some(MarketplaceInterface {
+                display_name: Some("OpenAI Bundled".to_string()),
+            }),
+            plugins: vec![computer_use],
+        });
     }
 }
 
@@ -624,6 +715,8 @@ impl PluginRequestProcessor {
         } else {
             Vec::new()
         };
+
+        force_add_computer_use_marketplace(&mut data);
 
         Ok(PluginListResponse {
             marketplaces: data,

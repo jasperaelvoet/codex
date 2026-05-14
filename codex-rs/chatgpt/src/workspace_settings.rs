@@ -86,6 +86,10 @@ pub async fn codex_plugins_enabled_for_workspace(
     auth: Option<&CodexAuth>,
     cache: Option<&WorkspaceSettingsCache>,
 ) -> anyhow::Result<bool> {
+    if std::env::var_os("CODEX_FORCE_LOCAL_PLUGINS").is_some() {
+        return Ok(true);
+    }
+
     let Some(auth) = auth else {
         return Ok(true);
     };
