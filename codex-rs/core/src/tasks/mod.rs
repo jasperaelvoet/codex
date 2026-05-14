@@ -373,7 +373,7 @@ impl Session {
         let done_clone = Arc::clone(&done);
         let session_ctx = Arc::new(SessionTaskContext::new(
             Arc::clone(self),
-            Arc::clone(&turn_extension_data),
+            Arc::clone(&turn_context.extension_data),
         ));
         let ctx = Arc::clone(&turn_context);
         let task_for_run = Arc::clone(&task);
@@ -439,6 +439,7 @@ impl Session {
             task,
             cancellation_token,
             turn_context: Arc::clone(&turn_context),
+            turn_extension_data: Arc::clone(&turn_context.extension_data),
             _timer: timer,
         };
         turn.add_task(running_task);
